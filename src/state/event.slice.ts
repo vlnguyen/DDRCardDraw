@@ -43,9 +43,20 @@ export const defaultEventSettings: EventSettings = {
   gauntletPayout: DEFAULT_PAYOUT_SCHEME,
 };
 
+/** a player on the event's players list; name fields follow start.gg's keys */
+export interface PlayerInfo {
+  id: string;
+  gamerTag: string;
+  /** sponsor/team prefix, shown by start.gg as "PREFIX | gamerTag" */
+  prefix?: string;
+  /** set when the player was imported from start.gg */
+  startggEntrantId?: string;
+}
+
 export interface PlayersSettings {
   /** when true, player names on draws must be picked from the players list */
   requirePlayersFromList?: boolean;
+  players?: PlayerInfo[];
 }
 
 interface EventState {
@@ -73,6 +84,7 @@ const initialState: EventState = {
 }`,
   players: {
     requirePlayersFromList: false,
+    players: [],
   },
 };
 
@@ -140,6 +152,41 @@ export const eventSlice = createSlice({
     },
     setRequirePlayersFromList(state, action: PayloadAction<boolean>) {
       state.players.requirePlayersFromList = action.payload;
+    },
+    /**
+     * Adds start.gg entrants to the players list. A player already in the list
+     * with the same start.gg entrant id is replaced by the incoming record.
+     */
+    importStartggPlayers: {
+      // ids are minted here rather than in the reducer: actions replay on the
+      // party server and other clients, and every replica has to match
+      prepare(
+        entrants: Array<{ id: string; gamerTag: string; prefix?: string }>,
+      ) {
+        return {
+          payload: entrants.map(
+            (e): PlayerInfo => ({
+              id: nanoid(8),
+              gamerTag: e.gamerTag,
+              ...(e.prefix ? { prefix: e.prefix } : {}),
+              startggEntrantId: e.id,
+            }),
+          ),
+        };
+      },
+      reducer(state, action: PayloadAction<PlayerInfo[]>) {
+        const players = (state.players.players ??= []);
+        for (const incoming of action.payload) {
+          const idx = players.findIndex(
+            (p) => p.startggEntrantId === incoming.startggEntrantId,
+          );
+          if (idx >= 0) {
+            players[idx] = incoming;
+          } else {
+            players.push(incoming);
+          }
+        }
+      },
     },
   },
   extraReducers(builder) {

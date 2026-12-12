@@ -6,6 +6,7 @@ import type {
   SetNameDocument,
   EventListDocument,
   GauntletDivisionsDocument,
+  EventEntrantsDocument,
 } from "./generated/graphql";
 import { Client, fetchExchange, gql } from "@urql/core";
 import { cacheExchange } from "@urql/exchange-graphcache";
@@ -263,4 +264,75 @@ export function useCurrentUserEvents() {
       perPage: 25,
     },
   });
+}
+
+const EventEntrantsQuery: typeof EventEntrantsDocument = gql`
+  query EventEntrants($eventSlug: String!, $page: Int!, $perPage: Int!) {
+    event(slug: $eventSlug) {
+      id
+      entrants(query: { page: $page, perPage: $perPage }) {
+        pageInfo {
+          total
+          totalPages
+        }
+        nodes {
+          id
+          name
+          participants {
+            id
+            gamerTag
+            prefix
+          }
+        }
+      }
+    }
+  }
+`;
+
+/** an event entrant, using start.gg's own `gamerTag`/`prefix` naming */
+export interface StartggEntrant {
+  id: string;
+  gamerTag: string;
+  prefix?: string;
+}
+
+/**
+ * Fetches every entrant in an event, following pagination.
+ * Always hits the network so a refresh reflects the current start.gg state.
+ */
+export async function fetchAllEventEntrants(
+  eventSlug: string,
+): Promise<StartggEntrant[]> {
+  const perPage = 100;
+  const entrants: StartggEntrant[] = [];
+  for (let page = 1; ; page++) {
+    const result = await urqlClient
+      .query(
+        EventEntrantsQuery,
+        { eventSlug, page, perPage },
+        { requestPolicy: "network-only" },
+      )
+      .toPromise();
+    if (result.error) throw result.error;
+    const event = result.data?.event;
+    if (!event) throw new Error(`No start.gg event found for "${eventSlug}"`);
+    for (const node of event.entrants?.nodes ?? []) {
+      if (!node?.id) continue;
+      const participants = node.participants ?? [];
+      const solo = participants.length === 1 ? participants[0] : null;
+      if (solo?.gamerTag) {
+        entrants.push({
+          id: String(node.id),
+          gamerTag: solo.gamerTag,
+          prefix: solo.prefix || undefined,
+        });
+      } else if (node.name) {
+        // teams have several participants: fall back to the entrant's name
+        entrants.push({ id: String(node.id), gamerTag: node.name });
+      }
+    }
+    const totalPages = event.entrants?.pageInfo?.totalPages ?? 0;
+    if (page >= totalPages) break;
+  }
+  return entrants;
 }
