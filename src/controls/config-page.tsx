@@ -5,7 +5,7 @@ import React, { useEffect } from "react";
 import { FormattedMessage } from "react-intl";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CircleArrowLeft } from "@blueprintjs/icons";
-import { Checkbox, FormGroup, InputGroup } from "@blueprintjs/core";
+import { Checkbox, FormGroup, InputGroup, Tab, Tabs } from "@blueprintjs/core";
 import { useAppDispatch, useAppState } from "../state/store";
 import {
   configSlice,
@@ -52,28 +52,36 @@ export function ConfigPage() {
         </Link>{" "}
         <FormattedMessage id="controls.drawerTitle" />
       </h1>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 5fr" }}>
-        <div>
-          <ConfigList selectedId={configId} onChange={setNextConfig} />
-        </div>
-        {configId === GLOBAL_SETTINGS_ID ? (
-          <div style={{ maxWidth: "30em" }}>
-            <ErrorBoundary fallback={<ErrorFallback />}>
-              <EventSettings />
-              <LocalSettings />
-            </ErrorBoundary>
-          </div>
-        ) : (
-          <ConfigIdGate configId={configId}>
-            <div style={{ maxWidth: "30em" }}>
-              <ConfigCoreFields configId={configId} />
-              <ErrorBoundary fallback={<ErrorFallback />}>
-                <ControlsDrawer configId={configId} />
-              </ErrorBoundary>
+      <Tabs id="settings-tabs" defaultSelectedTabId="draw-configs" large>
+        <Tab
+          id="draw-configs"
+          title="Draw Configs"
+          panel={
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 5fr" }}>
+              <div>
+                <ConfigList selectedId={configId} onChange={setNextConfig} />
+              </div>
+              {configId === GLOBAL_SETTINGS_ID ? (
+                <div style={{ maxWidth: "30em" }}>
+                  <ErrorBoundary fallback={<ErrorFallback />}>
+                    <EventSettings />
+                    <LocalSettings />
+                  </ErrorBoundary>
+                </div>
+              ) : (
+                <ConfigIdGate configId={configId}>
+                  <div style={{ maxWidth: "30em" }}>
+                    <ConfigCoreFields configId={configId} />
+                    <ErrorBoundary fallback={<ErrorFallback />}>
+                      <ControlsDrawer configId={configId} />
+                    </ErrorBoundary>
+                  </div>
+                </ConfigIdGate>
+              )}
             </div>
-          </ConfigIdGate>
-        )}
-      </div>
+          }
+        />
+      </Tabs>
     </div>
   );
 }
