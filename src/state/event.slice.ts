@@ -43,12 +43,18 @@ export const defaultEventSettings: EventSettings = {
   gauntletPayout: DEFAULT_PAYOUT_SCHEME,
 };
 
+export interface PlayersSettings {
+  /** when true, player names on draws must be picked from the players list */
+  requirePlayersFromList?: boolean;
+}
+
 interface EventState {
   eventName: string;
   settings: EventSettings;
   cabs: Record<string, CabInfo>;
   obsLabels: Record<string, { label: string; value: string }>;
   obsCss: string;
+  players: PlayersSettings;
 }
 
 const initialState: EventState = {
@@ -65,6 +71,9 @@ const initialState: EventState = {
   obsCss: `h1 {
   /* add text styles here */
 }`,
+  players: {
+    requirePlayersFromList: false,
+  },
 };
 
 export const eventSlice = createSlice({
@@ -129,6 +138,9 @@ export const eventSlice = createSlice({
     updateSettings(state, action: PayloadAction<Partial<EventSettings>>) {
       Object.assign(state.settings, action.payload);
     },
+    setRequirePlayersFromList(state, action: PayloadAction<boolean>) {
+      state.players.requirePlayersFromList = action.payload;
+    },
   },
   extraReducers(builder) {
     builder.addCase(mergeDraws, (state, { payload }) => {
@@ -152,5 +164,11 @@ export const eventSlice = createSlice({
 export function addObsLabels(state: EventState) {
   if (!state.obsLabels) {
     state.obsLabels = {};
+  }
+}
+
+export function addPlayersSettings(state: EventState) {
+  if (!state.players) {
+    state.players = {};
   }
 }

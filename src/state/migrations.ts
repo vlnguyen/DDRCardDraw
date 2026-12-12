@@ -1,6 +1,7 @@
 import { migratePlayersToIds, migrateToSubdraws } from "./drawings.slice";
 import {
   addObsLabels,
+  addPlayersSettings,
   defaultEventSettings,
   EventSettings,
 } from "./event.slice";
@@ -13,7 +14,10 @@ export function applyMigrations(state: AppState) {
     migrateToSubdraws(state.drawings);
     migratePlayersToIds(state.drawings);
   }
-  if (state.event) addObsLabels(state.event);
+  if (state.event) {
+    addObsLabels(state.event);
+    addPlayersSettings(state.event);
+  }
   migrateDisplaySettings(state);
   migrateChartSort(state);
 }

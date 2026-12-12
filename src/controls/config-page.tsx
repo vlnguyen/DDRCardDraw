@@ -12,6 +12,7 @@ import {
   ConfigState,
   isConfigHidden,
 } from "../state/config.slice";
+import { eventSlice } from "../state/event.slice";
 import { GameDataSelect } from "../version-select";
 import { useLastConfigSelected } from "../state/config.atoms";
 import { changeGameKeyForConfig } from "../state/thunks";
@@ -81,7 +82,30 @@ export function ConfigPage() {
             </div>
           }
         />
+        <Tab id="players" title="Players" panel={<PlayersTab />} />
       </Tabs>
+    </div>
+  );
+}
+
+function PlayersTab() {
+  const requirePlayersFromList = useAppState(
+    (s) => s.event.players.requirePlayersFromList ?? false,
+  );
+  const dispatch = useAppDispatch();
+  return (
+    <div style={{ maxWidth: "30em" }}>
+      <Checkbox
+        label="Require player names to come from the players list"
+        checked={requirePlayersFromList}
+        onChange={(e) =>
+          dispatch(
+            eventSlice.actions.setRequirePlayersFromList(
+              e.currentTarget.checked,
+            ),
+          )
+        }
+      />
     </div>
   );
 }
