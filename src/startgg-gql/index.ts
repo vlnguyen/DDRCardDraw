@@ -7,6 +7,7 @@ import type {
   EventListDocument,
   GauntletDivisionsDocument,
   EventEntrantsDocument,
+  EntrantByIdDocument,
 } from "./generated/graphql";
 import { Client, fetchExchange, gql } from "@urql/core";
 import { cacheExchange } from "@urql/exchange-graphcache";
@@ -317,22 +318,67 @@ export async function fetchAllEventEntrants(
     const event = result.data?.event;
     if (!event) throw new Error(`No start.gg event found for "${eventSlug}"`);
     for (const node of event.entrants?.nodes ?? []) {
-      if (!node?.id) continue;
-      const participants = node.participants ?? [];
-      const solo = participants.length === 1 ? participants[0] : null;
-      if (solo?.gamerTag) {
-        entrants.push({
-          id: String(node.id),
-          gamerTag: solo.gamerTag,
-          prefix: solo.prefix || undefined,
-        });
-      } else if (node.name) {
-        // teams have several participants: fall back to the entrant's name
-        entrants.push({ id: String(node.id), gamerTag: node.name });
-      }
+      const entrant = node && toStartggEntrant(node);
+      if (entrant) entrants.push(entrant);
     }
     const totalPages = event.entrants?.pageInfo?.totalPages ?? 0;
     if (page >= totalPages) break;
   }
   return entrants;
+}
+
+/** the entrant fields both entrant queries ask for */
+interface EntrantNode {
+  id?: string | null;
+  name?: string | null;
+  participants?: Array<{
+    gamerTag?: string | null;
+    prefix?: string | null;
+  } | null> | null;
+}
+
+/** null when the entrant has neither a usable gamer tag nor a name */
+function toStartggEntrant(node: EntrantNode): StartggEntrant | null {
+  if (!node.id) return null;
+  const participants = node.participants ?? [];
+  const solo = participants.length === 1 ? participants[0] : null;
+  if (solo?.gamerTag) {
+    return {
+      id: String(node.id),
+      gamerTag: solo.gamerTag,
+      prefix: solo.prefix || undefined,
+    };
+  }
+  // teams have several participants: fall back to the entrant's name
+  if (node.name) return { id: String(node.id), gamerTag: node.name };
+  return null;
+}
+
+const EntrantByIdQuery: typeof EntrantByIdDocument = gql`
+  query EntrantById($id: ID!) {
+    entrant(id: $id) {
+      id
+      name
+      participants {
+        id
+        gamerTag
+        prefix
+      }
+    }
+  }
+`;
+
+/**
+ * Looks up one entrant by its start.gg id. Resolves to null when start.gg has
+ * no entrant with that id.
+ */
+export async function fetchStartggEntrant(
+  id: string,
+): Promise<StartggEntrant | null> {
+  const result = await urqlClient
+    .query(EntrantByIdQuery, { id }, { requestPolicy: "network-only" })
+    .toPromise();
+  if (result.error) throw result.error;
+  const node = result.data?.entrant;
+  return node ? toStartggEntrant(node) : null;
 }

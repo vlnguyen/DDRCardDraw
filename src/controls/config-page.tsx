@@ -21,7 +21,6 @@ import {
   ConfigState,
   isConfigHidden,
 } from "../state/config.slice";
-import { eventSlice } from "../state/event.slice";
 import { GameDataSelect } from "../version-select";
 import { useLastConfigSelected } from "../state/config.atoms";
 import { changeGameKeyForConfig } from "../state/thunks";
@@ -29,7 +28,14 @@ import { ConfigList, GLOBAL_SETTINGS_ID } from "./config-select";
 import { EventSettings } from "./event-settings";
 import { LocalSettings } from "./local-settings";
 import { StartggImportDialog } from "./startgg-import-dialog";
+import { RequirePlayersFromListCheckbox } from "./require-players-checkbox";
 import { sortByGamerTag } from "./player-names";
+import {
+  newPlayer,
+  PlayerDeleteAlert,
+  PlayerEditDialog,
+} from "./player-edit-dialog";
+import { PlayerInfo } from "../state/event.slice";
 
 export function ConfigPage() {
   const navigate = useNavigate();
@@ -100,28 +106,23 @@ export function ConfigPage() {
 }
 
 function PlayersTab() {
-  const requirePlayersFromList = useAppState(
-    (s) => s.event.players.requirePlayersFromList ?? false,
-  );
-  const dispatch = useAppDispatch();
   const [startggImportOpen, setStartggImportOpen] = useState(false);
+  const [adding, setAdding] = useState<PlayerInfo | null>(null);
   return (
     <div style={{ maxWidth: "30em" }}>
-      <Checkbox
-        label="Require player names to come from the players list"
-        checked={requirePlayersFromList}
-        onChange={(e) =>
-          dispatch(
-            eventSlice.actions.setRequirePlayersFromList(
-              e.currentTarget.checked,
-            ),
-          )
-        }
-      />
-      <Button
-        text="Import from start.gg"
-        onClick={() => setStartggImportOpen(true)}
-      />
+      <RequirePlayersFromListCheckbox />
+      <div style={{ display: "flex", gap: "0.5em" }}>
+        <Button
+          icon="add"
+          text="Add player"
+          onClick={() => setAdding(newPlayer())}
+        />
+        <Button
+          text="Import from start.gg"
+          onClick={() => setStartggImportOpen(true)}
+        />
+      </div>
+      <PlayerEditDialog player={adding} isNew onClose={() => setAdding(null)} />
       <StartggImportDialog
         isOpen={startggImportOpen}
         onClose={() => setStartggImportOpen(false)}
@@ -136,11 +137,13 @@ function PlayersTab() {
 function PlayersTable() {
   const players = useAppState((s) => s.event.players.players);
   const sorted = useMemo(() => sortByGamerTag(players ?? []), [players]);
+  const [editing, setEditing] = useState<PlayerInfo | null>(null);
+  const [deleting, setDeleting] = useState<PlayerInfo | null>(null);
   if (!sorted.length) {
     return (
       <NonIdealState
         title="No players yet"
-        description="Import players from start.gg to fill the players list."
+        description="Add players one at a time, or import them from start.gg."
       />
     );
   }
@@ -152,25 +155,50 @@ function PlayersTable() {
       <HTMLTable compact striped style={{ width: "100%" }}>
         <thead>
           <tr>
+            <th />
             <th>Gamer tag</th>
             <th>Prefix</th>
             <th>ID</th>
             <th>start.gg ID</th>
+            <th />
           </tr>
         </thead>
         <tbody>
           {sorted.map((p) => (
             <tr key={p.id}>
+              <td style={{ width: 1 }}>
+                <Button
+                  icon="edit"
+                  variant="minimal"
+                  size="small"
+                  aria-label={`Edit ${p.gamerTag}`}
+                  title="Edit"
+                  onClick={() => setEditing(p)}
+                />
+              </td>
               <td>{p.gamerTag}</td>
               <td>{p.prefix}</td>
               <td>
                 <code>{p.id}</code>
               </td>
               <td>{p.startggEntrantId}</td>
+              <td style={{ width: 1 }}>
+                <Button
+                  icon="trash"
+                  variant="minimal"
+                  size="small"
+                  intent="danger"
+                  aria-label={`Delete ${p.gamerTag}`}
+                  title="Delete"
+                  onClick={() => setDeleting(p)}
+                />
+              </td>
             </tr>
           ))}
         </tbody>
       </HTMLTable>
+      <PlayerEditDialog player={editing} onClose={() => setEditing(null)} />
+      <PlayerDeleteAlert player={deleting} onClose={() => setDeleting(null)} />
     </>
   );
 }

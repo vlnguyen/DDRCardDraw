@@ -189,6 +189,50 @@ export const eventSlice = createSlice({
         }
       },
     },
+    /**
+     * Edits a player's name fields and start.gg entrant id. The id is left
+     * alone, since it's what references hold onto. Changing the entrant id
+     * changes which start.gg entrant a re-import matches to this player.
+     */
+    updatePlayer(
+      state,
+      action: PayloadAction<{
+        id: string;
+        gamerTag: string;
+        prefix?: string;
+        startggEntrantId?: string;
+      }>,
+    ) {
+      const player = state.players.players?.find(
+        (p) => p.id === action.payload.id,
+      );
+      if (!player) return;
+      player.gamerTag = action.payload.gamerTag;
+      if (action.payload.prefix) {
+        player.prefix = action.payload.prefix;
+      } else {
+        delete player.prefix;
+      }
+      if (action.payload.startggEntrantId) {
+        player.startggEntrantId = action.payload.startggEntrantId;
+      } else {
+        delete player.startggEntrantId;
+      }
+    },
+    /**
+     * Adds one player by hand. The caller mints the id, so the action carries
+     * it and every replica stores the same one.
+     */
+    addPlayer(state, action: PayloadAction<PlayerInfo>) {
+      const players = (state.players.players ??= []);
+      if (players.some((p) => p.id === action.payload.id)) return;
+      players.push(action.payload);
+    },
+    removePlayer(state, action: PayloadAction<string>) {
+      const players = state.players.players;
+      if (!players) return;
+      state.players.players = players.filter((p) => p.id !== action.payload);
+    },
   },
   extraReducers(builder) {
     builder.addCase(mergeDraws, (state, { payload }) => {
