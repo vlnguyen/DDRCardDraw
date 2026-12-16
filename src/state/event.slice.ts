@@ -155,7 +155,8 @@ export const eventSlice = createSlice({
     },
     /**
      * Adds start.gg entrants to the players list. A player already in the list
-     * with the same start.gg entrant id is replaced by the incoming record.
+     * with the same start.gg entrant id is replaced by the incoming record,
+     * but keeps its existing id so references to that player stay valid.
      */
     importStartggPlayers: {
       // ids are minted here rather than in the reducer: actions replay on the
@@ -181,7 +182,7 @@ export const eventSlice = createSlice({
             (p) => p.startggEntrantId === incoming.startggEntrantId,
           );
           if (idx >= 0) {
-            players[idx] = incoming;
+            players[idx] = { ...incoming, id: players[idx].id };
           } else {
             players.push(incoming);
           }
