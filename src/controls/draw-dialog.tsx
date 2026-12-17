@@ -202,10 +202,25 @@ export function CustomDrawForm<
   submitText?: string;
   onSubmit(meta: T): void;
 }) {
+  const editingExistingDraw = !!props.initialMeta;
+  const requirePlayersFromList = useAppState(
+    (s) => s.event.players.requirePlayersFromList ?? false,
+  );
+  const roster = useAppState((s) => s.event.players.players);
+  // only a new draw is held to the players list: an existing one keeps the
+  // names it was drawn with, which needn't be on today's list
+  const rosterRequired = requirePlayersFromList && !editingExistingDraw;
   // meta.players is already in display order
   const [players, setPlayers] = useState<Player[]>(
-    () => props.initialMeta?.players ?? [newPlayer("P1"), newPlayer("P2")],
+    () =>
+      props.initialMeta?.players ??
+      (rosterRequired
+        ? [newPlayer(""), newPlayer("")]
+        : [newPlayer("P1"), newPlayer("P2")]),
   );
+  const unpickedCount = rosterRequired
+    ? players.filter((p) => !roster?.some((r) => r.id === p.id)).length
+    : 0;
   const [title, setTitle] = useState<string>(props.initialMeta?.title || "");
   const [payoutScheme, setPayoutScheme] = useState<string>(
     props.initialMeta?.payoutScheme || "",
@@ -217,7 +232,6 @@ export function CustomDrawForm<
    * right a heat that was drawn under the wrong one. Past a head to head pair,
    * where the draw is ranked on points at all.
    */
-  const editingExistingDraw = !!props.initialMeta;
   const scoresOnPoints = players.length > 2;
 
   function handleSubmit() {
@@ -237,8 +251,22 @@ export function CustomDrawForm<
           onChange={(e) => setTitle(e.currentTarget.value)}
         />
       </FormGroup>
-      <FormGroup label="players">
-        <PlayerListInput value={players} onChange={setPlayers} />
+      <FormGroup
+        label="players"
+        intent={unpickedCount ? "warning" : "none"}
+        helperText={
+          rosterRequired &&
+          (roster?.length
+            ? unpickedCount > 0 &&
+              `Choose ${unpickedCount === 1 ? "a player" : "players"} from the players list for every row`
+            : "The players list is empty. Add players on the Players tab in settings.")
+        }
+      >
+        <PlayerListInput
+          value={players}
+          onChange={setPlayers}
+          roster={rosterRequired ? (roster ?? []) : undefined}
+        />
       </FormGroup>
       {editingExistingDraw && scoresOnPoints && (
         <FormGroup
@@ -257,7 +285,7 @@ export function CustomDrawForm<
       <Button
         intent="primary"
         onClick={handleSubmit}
-        disabled={props.disableCreate}
+        disabled={props.disableCreate || unpickedCount > 0}
       >
         {props.submitText || "Create"}
       </Button>
