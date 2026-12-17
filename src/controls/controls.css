@@ -101,3 +101,13 @@ input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
   appearance: none;
 }
+
+/* a table row lifted out of its table while it's dragged */
+.draggedRow {
+  background-color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+:global(.bp6-dark) .draggedRow {
+  background-color: #222;
+}

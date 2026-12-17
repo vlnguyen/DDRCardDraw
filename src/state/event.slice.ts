@@ -59,6 +59,22 @@ export interface PlayersSettings {
   players?: PlayerInfo[];
 }
 
+export interface RoundsSettings {
+  /** when true, a new draw's title must be picked from the rounds list */
+  requireRoundsFromList?: boolean;
+  /**
+   * Round names, in the order they were added. A round has no id: its name is
+   * its key, so no two rounds share one (compared ignoring case and spaces
+   * at either end, see `sameRoundName`).
+   */
+  rounds?: string[];
+}
+
+/** whether two round names would be the same entry in the rounds list */
+export function sameRoundName(a: string, b: string) {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 interface EventState {
   eventName: string;
   settings: EventSettings;
@@ -66,6 +82,7 @@ interface EventState {
   obsLabels: Record<string, { label: string; value: string }>;
   obsCss: string;
   players: PlayersSettings;
+  rounds: RoundsSettings;
 }
 
 const initialState: EventState = {
@@ -85,6 +102,10 @@ const initialState: EventState = {
   players: {
     requirePlayersFromList: false,
     players: [],
+  },
+  rounds: {
+    requireRoundsFromList: false,
+    rounds: [],
   },
 };
 
@@ -228,6 +249,52 @@ export const eventSlice = createSlice({
       if (players.some((p) => p.id === action.payload.id)) return;
       players.push(action.payload);
     },
+    setRequireRoundsFromList(state, action: PayloadAction<boolean>) {
+      state.rounds.requireRoundsFromList = action.payload;
+    },
+    /** adds a round, unless the name is blank or already on the list */
+    addRound(state, action: PayloadAction<string>) {
+      const name = action.payload.trim();
+      const rounds = (state.rounds.rounds ??= []);
+      if (!name || rounds.some((r) => sameRoundName(r, name))) return;
+      rounds.push(name);
+    },
+    /**
+     * Renames a round in place, keeping its position. Refused when the new
+     * name is blank or belongs to another round. Draws already titled with the
+     * old name keep it.
+     */
+    renameRound(state, action: PayloadAction<{ from: string; to: string }>) {
+      const to = action.payload.to.trim();
+      const rounds = state.rounds.rounds;
+      if (!to || !rounds) return;
+      const idx = rounds.indexOf(action.payload.from);
+      if (idx < 0) return;
+      if (rounds.some((r, i) => i !== idx && sameRoundName(r, to))) return;
+      rounds[idx] = to;
+    },
+    /**
+     * Moves a round to a new position in the list. Names the round rather
+     * than its old index, so a move that replays after someone else's edit
+     * still moves the round that was dragged.
+     */
+    moveRound(state, action: PayloadAction<{ name: string; toIndex: number }>) {
+      const rounds = state.rounds.rounds;
+      if (!rounds) return;
+      const from = rounds.indexOf(action.payload.name);
+      if (from < 0) return;
+      const to = Math.max(
+        0,
+        Math.min(action.payload.toIndex, rounds.length - 1),
+      );
+      rounds.splice(from, 1);
+      rounds.splice(to, 0, action.payload.name);
+    },
+    removeRound(state, action: PayloadAction<string>) {
+      const rounds = state.rounds.rounds;
+      if (!rounds) return;
+      state.rounds.rounds = rounds.filter((r) => r !== action.payload);
+    },
     removePlayer(state, action: PayloadAction<string>) {
       const players = state.players.players;
       if (!players) return;
@@ -262,5 +329,11 @@ export function addObsLabels(state: EventState) {
 export function addPlayersSettings(state: EventState) {
   if (!state.players) {
     state.players = {};
+  }
+}
+
+export function addRoundsSettings(state: EventState) {
+  if (!state.rounds) {
+    state.rounds = {};
   }
 }

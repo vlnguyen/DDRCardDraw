@@ -9,6 +9,7 @@ import {
 } from "@blueprintjs/core";
 import { ConfigSelect } from ".";
 import { PlayerListInput } from "./player-list-input";
+import { RoundSelect } from "./round-select";
 import { MatchPicker, GauntletPicker, PickedMatch } from "../matches";
 import { StartggApiKeyGated } from "../startgg-gql/components";
 import { piuTourneyEnabled } from "../piu-tourney/config";
@@ -218,6 +219,12 @@ export function CustomDrawForm<
         ? [newPlayer(""), newPlayer("")]
         : [newPlayer("P1"), newPlayer("P2")]),
   );
+  const requireRoundsFromList = useAppState(
+    (s) => s.event.rounds.requireRoundsFromList ?? false,
+  );
+  const rounds = useAppState((s) => s.event.rounds.rounds);
+  // likewise only a new draw's title is held to the rounds list
+  const roundRequired = requireRoundsFromList && !editingExistingDraw;
   const unpickedCount = rosterRequired
     ? players.filter((p) => !roster?.some((r) => r.id === p.id)).length
     : 0;
@@ -232,6 +239,7 @@ export function CustomDrawForm<
    * right a heat that was drawn under the wrong one. Past a head to head pair,
    * where the draw is ranked on points at all.
    */
+  const titleUnpicked = roundRequired && !rounds?.includes(title);
   const scoresOnPoints = players.length > 2;
 
   function handleSubmit() {
@@ -245,11 +253,28 @@ export function CustomDrawForm<
   }
   return (
     <>
-      <FormGroup label="title">
-        <InputGroup
-          value={title}
-          onChange={(e) => setTitle(e.currentTarget.value)}
-        />
+      <FormGroup
+        label="title"
+        intent={titleUnpicked ? "warning" : "none"}
+        helperText={
+          roundRequired &&
+          (rounds?.length
+            ? titleUnpicked && "Choose the title from the rounds list"
+            : "The rounds list is empty. Add rounds on the Rounds tab in settings.")
+        }
+      >
+        {roundRequired ? (
+          <RoundSelect
+            rounds={rounds ?? []}
+            value={title}
+            onSelect={setTitle}
+          />
+        ) : (
+          <InputGroup
+            value={title}
+            onChange={(e) => setTitle(e.currentTarget.value)}
+          />
+        )}
       </FormGroup>
       <FormGroup
         label="players"
@@ -285,7 +310,7 @@ export function CustomDrawForm<
       <Button
         intent="primary"
         onClick={handleSubmit}
-        disabled={props.disableCreate || unpickedCount > 0}
+        disabled={props.disableCreate || unpickedCount > 0 || titleUnpicked}
       >
         {props.submitText || "Create"}
       </Button>

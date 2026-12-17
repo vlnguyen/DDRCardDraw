@@ -8,6 +8,7 @@ import { DEFAULT_PAYOUT_SCHEME } from "../models/payout-scheme";
 import { piuTourneyEnabled } from "../piu-tourney/config";
 import { PayoutSchemeInput } from "./payout-scheme-input";
 import { RequirePlayersFromListCheckbox } from "./require-players-checkbox";
+import { RequireRoundsFromListCheckbox } from "./require-rounds-checkbox";
 import styles from "./controls.css";
 
 /**
@@ -75,6 +76,7 @@ export function EventSettings() {
         label={t("controls.playerLabels")}
       />
       <RequirePlayersFromListCheckbox />
+      <RequireRoundsFromListCheckbox />
       <FormGroup
         label={t("controls.gauntletPayout")}
         helperText={

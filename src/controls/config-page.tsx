@@ -29,6 +29,7 @@ import { EventSettings } from "./event-settings";
 import { LocalSettings } from "./local-settings";
 import { StartggImportDialog } from "./startgg-import-dialog";
 import { RequirePlayersFromListCheckbox } from "./require-players-checkbox";
+import { RoundsTab } from "./rounds-tab";
 import { sortByGamerTag } from "./player-names";
 import {
   newPlayer,
@@ -100,6 +101,7 @@ export function ConfigPage() {
           }
         />
         <Tab id="players" title="Players" panel={<PlayersTab />} />
+        <Tab id="rounds" title="Rounds" panel={<RoundsTab />} />
       </Tabs>
     </div>
   );
