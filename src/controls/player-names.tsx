@@ -59,6 +59,18 @@ export function PlayerNamesControls() {
   );
 }
 
+/** shows a player as "gamerTag [prefix]", or just "gamerTag" */
+export function displayPlayerName(p: { gamerTag: string; prefix?: string }) {
+  return p.prefix ? `${p.gamerTag} [${p.prefix}]` : p.gamerTag;
+}
+
+/** sorts by gamerTag, ignoring any prefix and letter case */
+export function sortByGamerTag<T extends { gamerTag: string }>(players: T[]) {
+  return [...players].sort((a, b) =>
+    a.gamerTag.localeCompare(b.gamerTag, undefined, { sensitivity: "base" }),
+  );
+}
+
 export function inferShortname(name: string): string;
 export function inferShortname(
   name: string | null | undefined,

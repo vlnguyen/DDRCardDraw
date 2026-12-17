@@ -26,7 +26,12 @@ export function StartggApiKeyGated(props: { children: ReactNode }) {
   }
 }
 
-export function StartggCredsManager() {
+export function StartggCredsManager(props: {
+  /** hide the "pick from your tournaments" list below the form */
+  hideEventPicker?: boolean;
+  /** called whenever the form is saved, even if the values didn't change */
+  onSave?: () => void;
+}) {
   const [apiKey, setApiKey] = useAtom(startggKeyAtom);
   const [eventSlug, setEventSlug] = useAtom(startggEventSlug);
   const [slugError, setSlugError] = useState<string | null>(null);
@@ -45,6 +50,7 @@ export function StartggCredsManager() {
         // first save is the normal path, not a mistake worth shouting about
         setSlugError(null);
         setEventSlug(null);
+        props.onSave?.();
         return;
       }
       const slug = parseEventSlug(raw);
@@ -59,8 +65,9 @@ export function StartggCredsManager() {
       // any trailing path here
       slugRef.current.value = slug;
       setEventSlug(slug);
+      props.onSave?.();
     },
-    [setApiKey, setEventSlug],
+    [setApiKey, setEventSlug, props.onSave],
   );
   return (
     <form onSubmit={saveKey}>
@@ -97,7 +104,7 @@ export function StartggCredsManager() {
         />
       </Label>
       {slugError && <Callout intent="danger">{slugError}</Callout>}
-      {!!apiKey && (
+      {!!apiKey && !props.hideEventPicker && (
         <EventPicker
           onSelected={(slug) => {
             setSlugError(null);

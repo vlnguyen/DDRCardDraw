@@ -1,9 +1,11 @@
 import { Button, InputGroup } from "@blueprintjs/core";
 import { Cross, Plus } from "@blueprintjs/icons";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { List, arrayMove } from "react-movable";
 import { Player, newPlayer } from "../models/Drawing";
 import { DragHandle } from "../common-components/drag-handle";
+import { PlayerInfo } from "../state/event.slice";
+import { RosterPlayerSelect } from "./roster-player-select";
 
 /**
  * Cap on the height of the scrollable list region. Once enough players are
@@ -21,12 +23,19 @@ const LIST_HEIGHT = "10.5em";
  * The list is simply the players in display order. Since each player carries a
  * stable id that drawn-card actions reference, reordering/renaming/removing here
  * never invalidates those actions — removals are reconciled by id downstream.
+ *
+ * Given a `roster`, each row picks a player from it instead of taking a typed
+ * name. A picked row takes the roster player's id as well as their name, which
+ * is what keeps one player from appearing in a draw twice; an unpicked row
+ * keeps the id it was made with and an empty name.
  */
 export function PlayerListInput(props: {
   value: Player[];
   onChange: (next: Player[]) => void;
+  roster?: PlayerInfo[];
 }) {
-  const { value: players, onChange } = props;
+  const { value: players, onChange, roster } = props;
+  const pickedIds = useMemo(() => new Set(players.map((p) => p.id)), [players]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   // Index of a freshly-added row that should grab focus once it renders.
   const focusIndexRef = useRef<number | null>(null);
@@ -35,13 +44,21 @@ export function PlayerListInput(props: {
     onChange(players.map((p, i) => (i === index ? { ...p, name } : p)));
   }
 
+  function pickAt(index: number, picked: PlayerInfo) {
+    onChange(
+      players.map((p, i) =>
+        i === index ? { id: picked.id, name: picked.gamerTag } : p,
+      ),
+    );
+  }
+
   function removeAt(index: number) {
     onChange(players.filter((_, i) => i !== index));
   }
 
   function addPlayer() {
     focusIndexRef.current = players.length;
-    onChange([...players, newPlayer(`P${players.length + 1}`)]);
+    onChange([...players, newPlayer(roster ? "" : `P${players.length + 1}`)]);
     requestAnimationFrame(() => {
       scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
     });
@@ -85,22 +102,33 @@ export function PlayerListInput(props: {
               }}
             >
               <DragHandle isDragged={isDragged} />
-              <InputGroup
-                fill
-                value={value.name}
-                inputRef={
-                  index === focusIndexRef.current
-                    ? (el) => {
-                        if (el) {
-                          el.focus();
-                          focusIndexRef.current = null;
+              {roster ? (
+                <RosterPlayerSelect
+                  roster={roster}
+                  selectedId={value.id}
+                  takenIds={
+                    new Set([...pickedIds].filter((id) => id !== value.id))
+                  }
+                  onSelect={(picked) => pickAt(index!, picked)}
+                />
+              ) : (
+                <InputGroup
+                  fill
+                  value={value.name}
+                  inputRef={
+                    index === focusIndexRef.current
+                      ? (el) => {
+                          if (el) {
+                            el.focus();
+                            focusIndexRef.current = null;
+                          }
                         }
-                      }
-                    : undefined
-                }
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => renameAt(index!, e.currentTarget.value)}
-              />
+                      : undefined
+                  }
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => renameAt(index!, e.currentTarget.value)}
+                />
+              )}
               <Button
                 aria-label="Remove player"
                 variant="minimal"

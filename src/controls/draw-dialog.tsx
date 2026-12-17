@@ -9,6 +9,7 @@ import {
 } from "@blueprintjs/core";
 import { ConfigSelect } from ".";
 import { PlayerListInput } from "./player-list-input";
+import { RoundSelect } from "./round-select";
 import { MatchPicker, GauntletPicker, PickedMatch } from "../matches";
 import { StartggApiKeyGated } from "../startgg-gql/components";
 import { piuTourneyEnabled } from "../piu-tourney/config";
@@ -202,10 +203,31 @@ export function CustomDrawForm<
   submitText?: string;
   onSubmit(meta: T): void;
 }) {
+  const editingExistingDraw = !!props.initialMeta;
+  const requirePlayersFromList = useAppState(
+    (s) => s.event.players.requirePlayersFromList ?? false,
+  );
+  const roster = useAppState((s) => s.event.players.players);
+  // only a new draw is held to the players list: an existing one keeps the
+  // names it was drawn with, which needn't be on today's list
+  const rosterRequired = requirePlayersFromList && !editingExistingDraw;
   // meta.players is already in display order
   const [players, setPlayers] = useState<Player[]>(
-    () => props.initialMeta?.players ?? [newPlayer("P1"), newPlayer("P2")],
+    () =>
+      props.initialMeta?.players ??
+      (rosterRequired
+        ? [newPlayer(""), newPlayer("")]
+        : [newPlayer("P1"), newPlayer("P2")]),
   );
+  const requireRoundsFromList = useAppState(
+    (s) => s.event.rounds.requireRoundsFromList ?? false,
+  );
+  const rounds = useAppState((s) => s.event.rounds.rounds);
+  // likewise only a new draw's title is held to the rounds list
+  const roundRequired = requireRoundsFromList && !editingExistingDraw;
+  const unpickedCount = rosterRequired
+    ? players.filter((p) => !roster?.some((r) => r.id === p.id)).length
+    : 0;
   const [title, setTitle] = useState<string>(props.initialMeta?.title || "");
   const [payoutScheme, setPayoutScheme] = useState<string>(
     props.initialMeta?.payoutScheme || "",
@@ -217,7 +239,7 @@ export function CustomDrawForm<
    * right a heat that was drawn under the wrong one. Past a head to head pair,
    * where the draw is ranked on points at all.
    */
-  const editingExistingDraw = !!props.initialMeta;
+  const titleUnpicked = roundRequired && !rounds?.includes(title);
   const scoresOnPoints = players.length > 2;
 
   function handleSubmit() {
@@ -231,14 +253,45 @@ export function CustomDrawForm<
   }
   return (
     <>
-      <FormGroup label="title">
-        <InputGroup
-          value={title}
-          onChange={(e) => setTitle(e.currentTarget.value)}
-        />
+      <FormGroup
+        label="title"
+        intent={titleUnpicked ? "warning" : "none"}
+        helperText={
+          roundRequired &&
+          (rounds?.length
+            ? titleUnpicked && "Choose the title from the rounds list"
+            : "The rounds list is empty. Add rounds on the Rounds tab in settings.")
+        }
+      >
+        {roundRequired ? (
+          <RoundSelect
+            rounds={rounds ?? []}
+            value={title}
+            onSelect={setTitle}
+          />
+        ) : (
+          <InputGroup
+            value={title}
+            onChange={(e) => setTitle(e.currentTarget.value)}
+          />
+        )}
       </FormGroup>
-      <FormGroup label="players">
-        <PlayerListInput value={players} onChange={setPlayers} />
+      <FormGroup
+        label="players"
+        intent={unpickedCount ? "warning" : "none"}
+        helperText={
+          rosterRequired &&
+          (roster?.length
+            ? unpickedCount > 0 &&
+              `Choose ${unpickedCount === 1 ? "a player" : "players"} from the players list for every row`
+            : "The players list is empty. Add players on the Players tab in settings.")
+        }
+      >
+        <PlayerListInput
+          value={players}
+          onChange={setPlayers}
+          roster={rosterRequired ? (roster ?? []) : undefined}
+        />
       </FormGroup>
       {editingExistingDraw && scoresOnPoints && (
         <FormGroup
@@ -257,7 +310,7 @@ export function CustomDrawForm<
       <Button
         intent="primary"
         onClick={handleSubmit}
-        disabled={props.disableCreate}
+        disabled={props.disableCreate || unpickedCount > 0 || titleUnpicked}
       >
         {props.submitText || "Create"}
       </Button>
